@@ -42,7 +42,7 @@ const PlayerStats = ({
   };
 
   const formatTime = (time) => {
-    if (!time) return '--';
+    if (time == null) return '--';
     if (time < 60) return `${time.toFixed(1)}s`;
     const minutes = Math.floor(time / 60);
     const seconds = (time % 60).toFixed(1);
@@ -93,10 +93,10 @@ const PlayerStats = ({
           <div className="text-lg font-bold text-primary font-mono">
             {formatScore(player.score)}
           </div>
-          {player.bestTime && (
+          {player.best_time != null && (
             <div className="text-xs text-tertiary flex items-center gap-1">
               <Clock className="w-3 h-3" />
-              {formatTime(player.bestTime)}
+              {formatTime(player.best_time)}
             </div>
           )}
         </div>
@@ -155,10 +155,6 @@ const PlayerStats = ({
               <h3 className="font-bold text-lg text-primary truncate mb-1">
                 {player.player_name || "GUEST"}
               </h3>
-              <p className="text-xs text-inactive uppercase tracking-tighter truncate mb-2">
-                {player.email || "GUEST ACCOUNT"}
-              </p>
-              
               {/* Additional Stats */}
               {showDetailedStats && (
                 <div className="flex items-center gap-4 text-xs text-tertiary">
@@ -168,10 +164,10 @@ const PlayerStats = ({
                       <span>{player.games_played} games</span>
                     </div>
                   )}
-                  {player.bestTime && (
+                  {player.best_time != null && (
                     <div className="flex items-center gap-1">
                       <Clock className="w-3 h-3" />
-                      <span>Best: {formatTime(player.bestTime)}</span>
+                      <span>Best: {formatTime(player.best_time)}</span>
                     </div>
                   )}
                 </div>

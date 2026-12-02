@@ -21,6 +21,10 @@ export async function POST(request) {
             return NextResponse.json({ message: 'Score must be a non-negative number' }, { status: 400 });
         }
 
+        if (time != null && (!Number.isInteger(time) || time < 0 || time > 2147483647)) {
+            return NextResponse.json({ message: 'Time must be a non-negative whole number of seconds' }, { status: 400 });
+        }
+
         // Security Check: If a real player ID is provided, it must match the active session.
         // Guest players (000000) are allowed without session matching.
         if (player !== GUEST_USER_ID) {
@@ -45,6 +49,7 @@ export async function POST(request) {
                     user_id: resolvedPlayerId,
                     player_name: playerName,
                     score: score,
+                    time: time ?? null,
                     user_agent: userAgent || 'Unknown',
                     created_at: new Date().toISOString()
                 }
