@@ -23,103 +23,38 @@ export async function GET(request) {
         const timeFilter = searchParams.get('timeFilter') || 'all'; // all, month, week
         const search = searchParams.get('search') || '';
 
-        // Simple approach: Get all games and group by player to// Get all games for aggregation
-        const { data: allGames, error: gamesError } = await supabaseAdmin
-            .from('games')
-            .select('*')
-            .order('created_at', { ascending: false });
+        const normalizedTimeFilter = ['all', 'month', 'week'].includes(timeFilter)
+            ? timeFilter
+            : 'all';
+        const normalizedSearch = search.trim().slice(0, 100);
 
-        if (gamesError) throw gamesError;
-
-        console.log('[Leaderboard API] Total games fetched:', allGames?.length || 0);
-        console.log('[Leaderboard API] Latest 3 games:', allGames?.slice(0, 3).map(g => ({
-            name: g.player_name,
-            score: g.score,
-            created: g.created_at
-        })));
-
-        // Aggregate data by player
-        const playerMaxScores = {};
-        const playerGameCounts = {};
-        const playerBestTimes = {};
-
-        allGames.forEach(game => {
-            const playerName = game.player_name;
-            
-            // Track max score
-            if (!playerMaxScores[playerName] || game.score > playerMaxScores[playerName].score) {
-                playerMaxScores[playerName] = game;
-            }
-            
-            // Count games
-            playerGameCounts[playerName] = (playerGameCounts[playerName] || 0) + 1;
-            
-            // Track best time (lowest time)
-            if (!playerBestTimes[playerName] || game.time < playerBestTimes[playerName]) {
-                playerBestTimes[playerName] = game.time;
-            }
+        const { data, error } = await supabaseAdmin.rpc('get_leaderboard', {
+            p_limit: limit,
+            p_offset: offset,
+            p_search: normalizedSearch || null,
+            p_period: normalizedTimeFilter
         });
 
-        // Get user profile data for all players
-        const userIds = [...new Set(Object.values(playerMaxScores).map(game => game.user_id).filter(id => id && id !== '000000'))];
-        
-        let userProfiles = {};
-        if (userIds.length > 0) {
-            const { data: users, error: userError } = await supabaseAdmin
-                .from('users')
-                .select('user_id, email, profile_image_url')
-                .in('user_id', userIds);
-            
-            if (!userError && users) {
-                users.forEach(user => {
-                    userProfiles[user.user_id] = user;
-                });
-            }
-        }
+        if (error) throw error;
 
-        // Convert to leaderboard format
-        let leaderboard = Object.values(playerMaxScores).map(game => {
-            const userProfile = userProfiles[game.user_id];
-            return {
-                player_id: game.user_id,
-                email: userProfile?.email || 'guest@gojirun.local',
-                player_name: game.player_name,
-                profile_image_url: userProfile?.profile_image_url || `https://api.dicebear.com/7.x/avataaars/png?seed=${game.player_name}&size=200`,
-                score: game.score,
-                best_time: playerBestTimes[game.player_name],
-                games_played: playerGameCounts[game.player_name]
-            };
-        });
-
-        // Sort by score in descending order (highest scores first)
-        leaderboard.sort((a, b) => b.score - a.score);
-
-        // Apply search filter
-        if (search) {
-            leaderboard = leaderboard.filter(player => 
-                player.player_name?.toLowerCase().includes(search.toLowerCase()) ||
-                player.email?.toLowerCase().includes(search.toLowerCase())
-            );
-        }
-
-        // Apply pagination
-        const paginatedLeaderboard = leaderboard.slice(offset, offset + limit);
+        const leaderboard = (data || []).map(({ total_count, latest_played_at, ...entry }) => entry);
+        const total = data?.[0]?.total_count ? Number(data[0].total_count) : 0;
 
         return NextResponse.json({
             success: true,
             data: {
-                leaderboard: paginatedLeaderboard,
+                leaderboard,
                 pagination: {
-                    total: leaderboard.length,
+                    total,
                     page,
                     limit,
-                    hasMore: paginatedLeaderboard.length === limit,
-                    hasNext: (offset + limit) < leaderboard.length
+                    hasMore: leaderboard.length === limit,
+                    hasNext: (offset + limit) < total
                 },
                 filters: {
-                    timeFilter,
-                    search,
-                    applied: search || timeFilter !== 'all'
+                    timeFilter: normalizedTimeFilter,
+                    search: normalizedSearch,
+                    applied: Boolean(normalizedSearch) || normalizedTimeFilter !== 'all'
                 }
             }
         }, { 

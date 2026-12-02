@@ -5,28 +5,21 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request) {
     try {
-        // Force refresh the materialized view if it exists
-        try {
-            await supabaseAdmin.rpc('refresh_leaderboard_view');
-            console.log('Materialized view refreshed');
-        } catch (refreshError) {
-            console.log('No refresh function or view not materialized:', refreshError.message);
-        }
+        const { data: leaderboard, error: leaderboardError } = await supabaseAdmin
+            .rpc('get_leaderboard', {
+                p_limit: 10,
+                p_offset: 0,
+                p_search: null,
+                p_period: 'all'
+            });
 
-        // Get fresh data from the leaderboard view
-        const { data: viewData, error: viewError } = await supabaseAdmin
-            .from('leaderboard_view')
-            .select('*')
-            .order('score', { ascending: false })
-            .limit(10);
-
-        if (viewError) throw viewError;
+        if (leaderboardError) throw leaderboardError;
 
         return NextResponse.json({
             success: true,
             data: {
-                leaderboard: viewData || [],
-                count: viewData?.length || 0
+                leaderboard: (leaderboard || []).map(({ total_count, ...entry }) => entry),
+                count: leaderboard?.length || 0
             }
         });
     } catch (error) {

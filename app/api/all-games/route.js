@@ -1,14 +1,21 @@
 import { NextResponse } from 'next/server';
+import { auth0 } from '@/lib/auth0';
 import supabaseAdmin from '@/lib/supabase-admin';
+import { getSessionApplicationIdentity } from '@/lib/application-identity';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request) {
     try {
-        // Get all recent games from the database
+        const applicationUserId = await getSessionApplicationIdentity(auth0);
+        if (!applicationUserId) {
+            return NextResponse.json({ message: 'Authentication required' }, { status: 401 });
+        }
+
         const { data: allGames, error: allError } = await supabaseAdmin
             .from('games')
-            .select('id, user_id, player_name, score, time, created_at')
+            .select('id, player_name, score, time, created_at')
+            .eq('user_id', applicationUserId)
             .order('created_at', { ascending: false })
             .limit(10);
 
