@@ -21,8 +21,8 @@ export async function POST(request) {
             return NextResponse.json({ message: 'Score must be a non-negative integer' }, { status: 400 });
         }
 
-        if (time !== undefined && time !== null && (!Number.isInteger(time) || time < 0)) {
-            return NextResponse.json({ message: 'Time must be a non-negative integer or null' }, { status: 400 });
+        if (time != null && (!Number.isInteger(time) || time < 0 || time > 2147483647)) {
+            return NextResponse.json({ message: 'Time must be a non-negative whole number of seconds' }, { status: 400 });
         }
 
         // Security Check: If a real player ID is provided, it must match the active session.

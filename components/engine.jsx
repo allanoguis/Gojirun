@@ -54,7 +54,6 @@ export default function Engine() {
   const [jumping, setJumping] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState("");
-  const [gameStartTime, setGameStartTime] = useState(null);
   const [hasSavedSuccessfully, setHasSavedSuccessfully] = useState(false);
   const [showSaveAlert, setShowSaveAlert] = useState(false);
   const [saveAlertType, setSaveAlertType] = useState(""); // "success" or "error"
@@ -65,6 +64,8 @@ export default function Engine() {
   const cloud2Ref = useRef(GAME_WIDTH);
   const cloud3Ref = useRef(GAME_WIDTH);
   const scoreRef = useRef(0);
+  const gameStartTimeRef = useRef(null);
+  const gameDurationRef = useRef(null);
   const isSavingRef = useRef(false);
   const groundRef = useRef(GROUND);
 
@@ -101,14 +102,11 @@ export default function Engine() {
         const playerID = !isLoading && user ? user.sub : "000000";
         const fullname = !isLoading && user ? user.given_name || user.nickname || user.name || "Guest" : "Guest";
 
-        // Calculate game duration in seconds
-        const gameDuration = gameStartTime ? Math.round((Date.now() - gameStartTime) / 1000) : 0;
-
         const data = {
           player: playerID,
           playerName: fullname,
           score: finalScore,
-          time: gameDuration,
+          time: gameDurationRef.current,
           userAgent: navigator.userAgent,
         };
 
@@ -128,7 +126,7 @@ export default function Engine() {
         isSavingRef.current = false;
       }
     },
-    [isSavingRef, gameStartTime, isLoading, user, saveGame, showSaveAlertMessage, score]
+    [isLoading, user, showSaveAlertMessage, score]
   );
 
   // Jump function
@@ -270,6 +268,9 @@ export default function Engine() {
 
     const gameLoop = () => {
       if (isColliding()) {
+        if (gameStartTimeRef.current !== null) {
+          gameDurationRef.current = Math.round((performance.now() - gameStartTimeRef.current) / 1000);
+        }
         setGameOver(true);
         setGameStarted(false);
         return;
@@ -305,7 +306,7 @@ export default function Engine() {
     }
 
     return () => cancelAnimationFrame(gameLoopRef.current);
-  }, [gameStarted, gameOver, saveGameFromFrontend]);
+  }, [gameStarted, gameOver]);
 
   const handleStartGame = () => {
     // If resetting from Game Over, just clean up and show the Start screen
@@ -323,13 +324,14 @@ export default function Engine() {
     }
 
     // If starting from Idle screen, set started to true and record start time
-    setGameStartTime(Date.now());
+    gameStartTimeRef.current = performance.now();
+    gameDurationRef.current = null;
     setGameStarted(true);
     setHasSavedSuccessfully(false);
   };
 
   const handleManualSave = useCallback(async () => {
-    if (score === 0 || isSaving) return;
+    if (score === 0 || isSaving || gameDurationRef.current === null) return;
     setIsSaving(true);
     try {
       await saveGameFromFrontend(score);
@@ -342,7 +344,7 @@ export default function Engine() {
     } finally {
       setIsSaving(false);
     }
-  }, [showSaveAlertMessage]);
+  }, [score, isSaving, saveGameFromFrontend, showSaveAlertMessage]);
 
   const GameOverMessage = () => (
     <div className="flex flex-col items-center gap-2 md:gap-4">

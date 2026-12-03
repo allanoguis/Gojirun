@@ -1,33 +1,22 @@
 import { NextResponse } from 'next/server';
 import supabaseAdmin from '@/lib/supabase-admin';
+import { getLeaderboard } from '@/lib/leaderboard';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request) {
+export async function GET() {
     try {
-        const { data: leaderboard, error: leaderboardError } = await supabaseAdmin
-            .rpc('get_leaderboard', {
-                p_limit: 10,
-                p_offset: 0,
-                p_search: null,
-                p_period: 'all'
-            });
-
-        if (leaderboardError) throw leaderboardError;
-
+        const { leaderboard } = await getLeaderboard(supabaseAdmin);
         return NextResponse.json({
             success: true,
-            data: {
-                leaderboard: (leaderboard || []).map(({ total_count, ...entry }) => entry),
-                count: leaderboard?.length || 0
-            }
-        });
+            data: { leaderboard, count: leaderboard.length },
+        }, { headers: { 'Cache-Control': 'no-store' } });
     } catch (error) {
         console.error('Error in refresh route:', error);
-        return NextResponse.json({ 
+        return NextResponse.json({
             success: false,
             message: 'Error refreshing leaderboard',
-            error: process.env.NODE_ENV === 'development' ? error.message : undefined
+            error: process.env.NODE_ENV === 'development' ? error.message : undefined,
         }, { status: 500 });
     }
 }

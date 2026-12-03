@@ -47,7 +47,8 @@ const LeaderboardFilters = ({
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-tertiary w-4 h-4" />
           <input
             type="text"
-            placeholder="Search players by name or email..."
+            aria-label="Search players by name"
+            placeholder="Search players by name..."
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             className="w-full pl-10 pr-10 py-3 bg-background/50 border border-primary/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 text-foreground placeholder:text-tertiary"
@@ -57,6 +58,7 @@ const LeaderboardFilters = ({
             <button
               type="button"
               onClick={handleSearchClear}
+              aria-label="Clear search"
               className="absolute right-3 top-1/2 transform -translate-y-1/2 text-tertiary hover:text-primary transition-colors"
               disabled={loading}
             >

@@ -36,10 +36,11 @@ strings must remain server-side.
 
 ## Leaderboard behavior
 
-The leaderboard is computed by stable application user ID rather than display
-name. Shared guest runs (`user_id = '000000'`) remain available in guest
-history but are excluded from the global leaderboard because all guests share
-that identity.
+The application leaderboard groups signed-in players by stable application
+user ID. Shared guest runs (`user_id = '000000'`) are grouped by player name,
+because they share a database identity. The separate database
+`get_leaderboard(...)` function excludes guest runs and is not used by the
+application leaderboard routes.
 
 Supported periods are:
 
