@@ -10,7 +10,10 @@ const guestAvatarUrl =
 export default function ProfilePage() {
   const { user, isLoading } = useUser();
   const isSignedIn = Boolean(user);
-
+  const [highscore, setHighscore] = useState(0);
+  const [pastGames, setPastGames] = useState([]);
+  const [userProfile, setUserProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   const uname = user ? user.given_name || user.nickname || user.name || "User" : "Guest";
   const uemail =
@@ -26,20 +29,15 @@ export default function ProfilePage() {
       ? new Date(userProfile.last_sign_in_at).toLocaleDateString()
       : "DD/MM/YYYY";
 
-  const [highscore, setHighscore] = useState(0);
-  const [pastGames, setPastGames] = useState([]);
-  const [userProfile, setUserProfile] = useState(null);
-  const [loading, setLoading] = useState(true);
-
   // Calculate avatar URL after userProfile state is available
   const uimage =
     isSignedIn && user
-      ? (userProfile?.profile_image_url || user.picture)
+      ? (userProfile?.profile_image_url || user.picture || guestAvatarUrl)
       : guestAvatarUrl;
 
+  const targetUserId = isSignedIn ? user?.sub : "000000";
+
   const fetchProfileData = useCallback(async () => {
-    const targetUserId = isSignedIn ? user.sub : "000000";
-    
     // Always fetch data, including for Guest users (userId=000000)
     if (!targetUserId) {
       console.warn("Profile page: user ID not available, skipping fetch");
@@ -74,14 +72,14 @@ export default function ProfilePage() {
     } finally {
       setLoading(false);
     }
-  }, [isSignedIn, user?.sub]);
+  }, [targetUserId]);
 
   useEffect(() => {
     if (isLoading) return;
     
     // Always fetch profile data for both signed-in and Guest users
     fetchProfileData();
-  }, [isLoading, isSignedIn, user, fetchProfileData]);
+  }, [isLoading, fetchProfileData]);
 
   return (
     <div className="flex flex-col items-center min-h-screen w-full pt-[calc(var(--nav-height)+2rem)] pb-20 px-4">
