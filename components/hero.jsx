@@ -1,6 +1,5 @@
 "use client"; // Marks this component as client-side
 
-import React from "react";
 import { useUser } from "@auth0/nextjs-auth0/client";
 import { motion } from "framer-motion";
 import StartButton from "./ui/start-button";
@@ -9,6 +8,18 @@ import herogojira from "@/assets/images/hero/herogojira.png";
 import herotank from "@/assets/images/hero/herotank.png";
 import cloud1 from "@/assets/images/game/cloud1.png";
 import { useRouter } from "next/navigation";
+
+const clouds = [
+  { id: 0, top: "8%", delay: -3, duration: 40, width: 180, opacity: "0.55", blur: "blur(0px)" },
+  { id: 1, top: "20%", delay: -12, duration: 45, width: 220, opacity: "0.45", blur: "blur(1px)" },
+  { id: 2, top: "35%", delay: -25, duration: 35, width: 130, opacity: "0.65", blur: "blur(2px)" },
+  { id: 3, top: "12%", delay: -39, duration: 48, width: 200, opacity: "0.50", blur: "blur(0px)" },
+  { id: 4, top: "42%", delay: -18, duration: 38, width: 150, opacity: "0.40", blur: "blur(1px)" },
+  { id: 5, top: "28%", delay: -48, duration: 42, width: 240, opacity: "0.60", blur: "blur(2px)" },
+  { id: 6, top: "6%", delay: -30, duration: 32, width: 120, opacity: "0.35", blur: "blur(0px)" },
+  { id: 7, top: "38%", delay: -55, duration: 46, width: 190, opacity: "0.55", blur: "blur(1px)" },
+  { id: 8, top: "24%", delay: -8, duration: 36, width: 160, opacity: "0.48", blur: "blur(2px)" },
+];
 
 export default function Hero() {
   const { user, isLoading } = useUser();
@@ -26,19 +37,6 @@ export default function Hero() {
     router.push("/game");
   };
 
-  // Multiply clouds by 3 and randomize their positions for continuous scrolling
-  const clouds = React.useMemo(() => {
-    return Array.from({ length: 9 }).map((_, i) => ({
-      id: i,
-      top: `${Math.floor(Math.random() * 40) + 5}%`, // 5% to 45%
-      delay: Math.random() * -60, // Negative delay to populate screen immediately
-      duration: Math.floor(Math.random() * 20) + 30, // 30s to 50s for a slow drift
-      width: Math.floor(Math.random() * 150) + 100, // 100px to 250px
-      opacity: (Math.random() * 0.4 + 0.3).toFixed(2), // 0.3 to 0.7
-      blur: `blur(${Math.floor(Math.random() * 3)}px)`,
-    }));
-  }, []);
-
   return (
     <>
       <section className="relative flex items-start justify-center h-screen w-full bg-gradient-to-b from-blue-400 to-orange-400 dark:from-blue-900 dark:to-orange-900 overflow-hidden">
@@ -54,7 +52,7 @@ export default function Hero() {
           </motion.div>
         )}
 
-        {/* Randomized Continuous Clouds - Background Layer */}
+        {/* Continuous Clouds - Background Layer */}
         {clouds.map((cloud) => (
           <motion.div
             key={cloud.id}
