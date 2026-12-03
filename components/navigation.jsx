@@ -72,6 +72,7 @@ export default function Navigation() {
             key={label}
             variant="ghost"
             size="sm"
+            aria-label={label}
             className="gap-2 px-2.5 text-primary hover:bg-accent hover:text-accent-foreground lg:px-3"
             onClick={onClick}
           >

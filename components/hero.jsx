@@ -56,7 +56,7 @@ export default function Hero() {
         {clouds.map((cloud) => (
           <motion.div
             key={cloud.id}
-            initial={{ opacity: cloud.opacity, x: "110vw", top: cloud.top }}
+            initial={{ opacity: Number(cloud.opacity) * 0.6, x: "110vw", top: cloud.top }}
             animate={{
               x: "-110vw",
             }}
@@ -68,7 +68,7 @@ export default function Hero() {
             }}
             className={`absolute pointer-events-none select-none ${cloud.blur}`}
           >
-            <Image src={cloud1} alt="Decoration Cloud" width={cloud.width} />
+            <Image src={cloud1} alt="" width={cloud.width} />
           </motion.div>
         ))}
 
@@ -77,11 +77,11 @@ export default function Hero() {
           initial={{ opacity: 0 }}
           animate={{ opacity: isLoading ? 0 : 1 }}
           transition={{ duration: 0.5 }}
-          className="relative z-10 text-center px-4 flex flex-col justify-start items-center pt-28 md:pt-24 lg:pt-32"
+          className="relative z-30 text-center px-4 flex flex-col justify-start items-center pt-28 md:pt-24 lg:pt-32"
         >
-          <p className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-extrabold mb-4 sm:mb-5 md:mb-6 uppercase text-balance">
+          <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-extrabold mb-4 sm:mb-5 md:mb-6 uppercase text-balance">
             Welcome to Gojirun, {username}!
-          </p>
+          </h1>
 
           <p className="text-sm sm:text-base md:text-lg mb-4 sm:mb-5 md:mb-6 opacity-90">
             A 2D platformer inspired by the classic Chrome T-Rex run.
@@ -106,7 +106,7 @@ export default function Hero() {
           transition={{ duration: 1, type: "spring", damping: 20 }}
           className="absolute left-0 bottom-0 pointer-events-none z-20"
         >
-          <div className="relative w-[300px] md:w-[500px] h-[300px] md:h-[500px]">
+          <div className="relative h-[300px] w-[300px] md:h-[400px] md:w-[400px] lg:h-[500px] lg:w-[500px]">
             <Image
               src={herogojira}
               alt="Gojira Hero"
