@@ -13,12 +13,12 @@ export async function POST(request) {
             : await getSessionApplicationIdentity(auth0);
 
         // Input validation
-        if (!player || !playerName || score === undefined) {
+        if (!player || typeof playerName !== 'string' || !playerName.trim() || score === undefined) {
             return NextResponse.json({ message: 'Missing required fields: player, playerName, score' }, { status: 400 });
         }
 
-        if (typeof score !== 'number' || score < 0) {
-            return NextResponse.json({ message: 'Score must be a non-negative number' }, { status: 400 });
+        if (!Number.isInteger(score) || score < 0) {
+            return NextResponse.json({ message: 'Score must be a non-negative integer' }, { status: 400 });
         }
 
         if (time != null && (!Number.isInteger(time) || time < 0 || time > 2147483647)) {
@@ -47,7 +47,7 @@ export async function POST(request) {
             .insert([
                 {
                     user_id: resolvedPlayerId,
-                    player_name: playerName,
+                    player_name: playerName.trim(),
                     score: score,
                     time: time ?? null,
                     user_agent: userAgent || 'Unknown',
@@ -78,7 +78,7 @@ export async function POST(request) {
                 body: JSON.stringify({
                     user_id: resolvedPlayerId,
                     score: score,
-                    metadata: { player_name: playerName, created_at: new Date().toISOString() }
+                    metadata: { player_name: playerName.trim(), created_at: savedGame.created_at }
                 })
             }).catch(err => console.error('[savegame] Broadcast failed (non-critical):', err.message));
         }
@@ -90,6 +90,7 @@ export async function POST(request) {
                 player: savedGame.user_id,
                 playerName: savedGame.player_name,
                 score: savedGame.score,
+                time: savedGame.time,
                 createdAt: savedGame.created_at
             }
         }, { status: 201 });

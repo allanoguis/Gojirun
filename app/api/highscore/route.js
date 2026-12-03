@@ -37,7 +37,7 @@ export async function GET(request) {
             ...data,
             player: data.user_id,
             playerName: data.player_name,
-            time: typeof data.time === 'string' ? (new Date(data.time).getTime() / 1000) : data.time,
+            time: data.time,
             score: data.score
         };
 

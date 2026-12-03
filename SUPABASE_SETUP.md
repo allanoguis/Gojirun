@@ -1,97 +1,66 @@
-# Supabase Real-time Leaderboard Setup
+# Supabase setup
 
-## Environment Variables
+## Environment variables
 
-Add the following environment variables to your `.env.local` file:
+Add these values to the server environment:
 
 ```env
-# Supabase Configuration
-NEXT_PUBLIC_SUPABASE_URL=https://<your-project-ref>.supabase.co
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY=<your-publishable-key>
+NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY=<publishable-key>
 SUPABASE_SERVICE_ROLE_KEY=<server-only-service-role-key>
 ```
 
-The legacy variable names `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and
-`NEXT_PUBLIC_SUPABASE_ANON_KEY` remain supported. Vercel's native Supabase
-integration may provide `SUPABASE_URL`, `POSTGRES_URL`, and its publishable
-key variables automatically. Server code accepts those URL and database
-variables without additional configuration.
+The service-role key must never be exposed with a `NEXT_PUBLIC_` prefix or
+shipped to browser code. The app also accepts the legacy publishable-key names
+and `SUPABASE_URL`; see `lib/env.js` for the complete list.
 
-## Setup Instructions
+## Database
 
-1. **Create a Supabase Project**
-   - Go to [supabase.com](https://supabase.com)
-   - Create a new project
-   - Copy your project URL and anon key from the project settings
+The canonical schema is defined by the migrations in `supabase/migrations/`.
+Apply them to a fresh linked project with the Supabase CLI rather than recreating
+tables manually.
 
-2. **Set up Database Table**
-   ```sql
-   CREATE TABLE leaderboard (
-     id SERIAL PRIMARY KEY,
-     player_id TEXT NOT NULL,
-     player_name TEXT NOT NULL,
-     score INTEGER NOT NULL,
-     created_at TIMESTAMP DEFAULT NOW(),
-     updated_at TIMESTAMP DEFAULT NOW()
-   );
-   ```
+The schema provides:
 
-3. **Enable Real-time**
-   - In your Supabase dashboard, go to the `leaderboard` table
-   - Click on "Settings" and enable "Real-time"
+- application profiles in `public.users`, keyed by the stable application
+  `user_id`;
+- private Auth0 mappings in `public.auth_identity_links`;
+- completed runs in `public.games`, with `time` stored as elapsed whole seconds;
+- `public.get_leaderboard(...)` for public-safe score aggregation, search, time
+  filtering, stable sorting, and pagination.
 
-4. **Create Database Function for Broadcasting**
-   ```sql
-   CREATE OR REPLACE FUNCTION broadcast_leaderboard_change()
-   RETURNS TRIGGER AS $$
-   BEGIN
-     PERFORM pg_notify(
-       'topic:leaderboard',
-       json_build_object(
-         'event', TG_OP,
-         'table', TG_TABLE_NAME,
-         'new', row_to_json(NEW),
-         'old', row_to_json(OLD)
-       )::text
-     );
-     RETURN COALESCE(NEW, OLD);
-   END;
-   $$ LANGUAGE plpgsql;
-   ```
+The three core tables have RLS enabled and deny direct browser-role access. The
+Next.js API routes use the service-role client and enforce application
+authorization. `games` is not a public data feed: IP addresses and user-agent
+strings must remain server-side.
 
-5. **Create Triggers**
-   ```sql
-   -- Trigger for INSERT
-   CREATE TRIGGER leaderboard_insert_trigger
-     AFTER INSERT ON leaderboard
-     FOR EACH ROW
-     EXECUTE FUNCTION broadcast_leaderboard_change();
+## Leaderboard behavior
 
-   -- Trigger for UPDATE
-   CREATE TRIGGER leaderboard_update_trigger
-     AFTER UPDATE ON leaderboard
-     FOR EACH ROW
-     EXECUTE FUNCTION broadcast_leaderboard_change();
+The application leaderboard groups signed-in players by stable application
+user ID. Shared guest runs (`user_id = '000000'`) are grouped by player name,
+because they share a database identity. The separate database
+`get_leaderboard(...)` function excludes guest runs and is not used by the
+application leaderboard routes.
 
-   -- Trigger for DELETE
-   CREATE TRIGGER leaderboard_delete_trigger
-     AFTER DELETE ON leaderboard
-     FOR EACH ROW
-     EXECUTE FUNCTION broadcast_leaderboard_change();
-   ```
+Supported periods are:
 
-## Features
+- `all`
+- `month`
+- `week`
 
-- **Real-time Updates**: Leaderboard automatically updates when scores change
-- **Live Indicator**: Shows "🟢 Live" badge when real-time connection is active
-- **Automatic Cleanup**: Unsubscribes from real-time updates when component unmounts
-- **Error Handling**: Gracefully handles connection failures
+The API applies date filtering before grouping and returns only player ID,
+display name, avatar, high score, best known duration, and games played.
 
-## Usage
+## Real-time
 
-The leaderboard component will automatically:
-1. Connect to Supabase real-time when mounted
-2. Listen for INSERT, UPDATE, and DELETE events
-3. Refresh the leaderboard data when changes occur
-4. Show a live indicator when connected
-5. Clean up the subscription when unmounted
+Score saves call the `broadcast-highscore` Edge Function after a successful
+database insert. The payload must contain only:
+
+- `user_id`
+- `score`
+- `metadata.player_name`
+- `metadata.created_at`
+
+Do not broadcast complete `games` rows because they can contain private
+diagnostics such as IP address and user-agent data. Real-time is optional: score
+saving succeeds even when broadcasting fails.
