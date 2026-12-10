@@ -1,19 +1,32 @@
 "use client";
-import React, { useState, useEffect, useCallback } from "react";
+import React from "react";
 import { useUser } from "@auth0/nextjs-auth0/client";
 import Image from "next/image";
+import useSWR from "swr";
 
 const guestAvatarUrl =
   (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_GUEST_AVATAR_URL?.trim()) ||
   "https://api.dicebear.com/7.x/avataaars/png?seed=Guest&size=200";
 
+async function fetchProfile(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("Failed to fetch profile data");
+  return response.json();
+}
+
 export default function ProfilePage() {
   const { user, isLoading } = useUser();
   const isSignedIn = Boolean(user);
-  const [highscore, setHighscore] = useState(0);
-  const [pastGames, setPastGames] = useState([]);
-  const [userProfile, setUserProfile] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const targetUserId = isSignedIn ? user?.sub : "000000";
+  const { data, error, isValidating, mutate } = useSWR(
+    !isLoading && targetUserId ? `/api/profile?userId=${encodeURIComponent(targetUserId)}` : null,
+    fetchProfile,
+    { revalidateOnMount: true, shouldRetryOnError: false }
+  );
+  const profileError = error || (!isLoading && !targetUserId);
+  const profileLoading = isLoading || (!data && !profileError);
+  const userProfile = data?.user;
+  const pastGames = data?.pastGames || [];
 
   const uname = user ? user.given_name || user.nickname || user.name || "User" : "Guest";
   const uemail =
@@ -23,63 +36,17 @@ export default function ProfilePage() {
   const ucd =
     isSignedIn && userProfile?.created_at
       ? new Date(userProfile.created_at).toLocaleDateString()
-      : "DD/MM/YYYY";
+      : "—";
   const uls =
     isSignedIn && userProfile?.last_sign_in_at
       ? new Date(userProfile.last_sign_in_at).toLocaleDateString()
-      : "DD/MM/YYYY";
+      : "—";
 
   // Calculate avatar URL after userProfile state is available
   const uimage =
     isSignedIn && user
       ? (userProfile?.profile_image_url || user.picture || guestAvatarUrl)
       : guestAvatarUrl;
-
-  const targetUserId = isSignedIn ? user?.sub : "000000";
-
-  const fetchProfileData = useCallback(async () => {
-    // Always fetch data, including for Guest users (userId=000000)
-    if (!targetUserId) {
-      console.warn("Profile page: user ID not available, skipping fetch");
-      return;
-    }
-
-    try {
-      setLoading(true);
-      const response = await fetch(`/api/profile?userId=${encodeURIComponent(targetUserId)}`);
-      if (!response.ok) {
-        console.error("Profile fetch failed:", response.status, response.statusText);
-        throw new Error("Failed to fetch profile data");
-      }
-      const data = await response.json();
-      console.log("Profile page: fetched data", data);
-
-      if (data) {
-        setHighscore(data.highScore || 0);
-        setPastGames(data.pastGames || []);
-        setUserProfile(data.user || null);
-      } else {
-        console.warn("Profile page: API returned no data, using fallbacks");
-        setHighscore(0);
-        setPastGames([]);
-        setUserProfile(null);
-      }
-    } catch (err) {
-      console.error("Error fetching profile data:", err);
-      setHighscore(0);
-      setPastGames([]);
-      setUserProfile(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [targetUserId]);
-
-  useEffect(() => {
-    if (isLoading) return;
-    
-    // Always fetch profile data for both signed-in and Guest users
-    fetchProfileData();
-  }, [isLoading, fetchProfileData]);
 
   return (
     <div className="flex flex-col items-center min-h-screen w-full pt-[calc(var(--nav-height)+2rem)] pb-20 px-4">
@@ -121,6 +88,23 @@ export default function ProfilePage() {
           </div>
         </header>
 
+        {profileError && (
+          <div role="alert" className="mt-8 flex flex-col items-start gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-5 text-primary">
+            <p className="font-bold">Couldn&apos;t load your profile data.</p>
+            <p className="text-sm text-primary/70">Your scores and game history are temporarily unavailable. Please try again.</p>
+            {targetUserId && (
+              <button
+                type="button"
+                onClick={() => mutate()}
+                disabled={isValidating}
+                className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-secondary transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+              >
+                {isValidating ? "Trying again..." : "Try again"}
+              </button>
+            )}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 my-12 antialiased">
           <div className="p-6 rounded-2xl bg-primary shadow-xl text-secondary flex flex-col items-center justify-center transform hover:scale-[1.02] transition-transform">
             <p className="font-bold text-xs uppercase tracking-widest opacity-70">Created At</p>
@@ -133,7 +117,7 @@ export default function ProfilePage() {
           <div className="p-6 rounded-2xl bg-primary shadow-xl text-secondary flex flex-col items-center justify-center transform hover:scale-[1.02] transition-transform">
             <p className="font-bold text-xs uppercase tracking-widest opacity-70">High Score</p>
             <p className="font-black text-3xl md:text-4xl mt-1 font-mono tracking-tighter">
-              {highscore.toLocaleString()}
+              {data ? (data.highScore || 0).toLocaleString() : "—"}
             </p>
           </div>
         </div>
@@ -146,7 +130,9 @@ export default function ProfilePage() {
             <div className="h-1 flex-grow bg-primary/10 rounded-full"></div>
           </div>
 
-          {pastGames.length > 0 ? (
+          {profileLoading ? (
+            <p role="status" className="text-primary/70">Loading profile data...</p>
+          ) : !data ? null : pastGames.length > 0 ? (
             <div className="overflow-hidden rounded-2xl border border-primary/10 shadow-2xl bg-background/50 backdrop-blur-sm">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
