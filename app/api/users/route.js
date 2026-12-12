@@ -46,6 +46,9 @@ export async function POST(request) {
         const subject = session.user.sub;
         if (bodyUserId !== GUEST_USER_ID) {
             const applicationUserId = await resolveApplicationIdentity(session.user);
+            if (!applicationUserId) {
+                return NextResponse.json({ message: 'Account access requires review' }, { status: 403 });
+            }
             if (bodyUserId !== subject && bodyUserId !== applicationUserId) {
                 return NextResponse.json({ message: 'Unauthorized profile sync' }, { status: 403 });
             }
